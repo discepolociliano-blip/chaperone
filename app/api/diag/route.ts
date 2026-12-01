@@ -21,6 +21,8 @@
 
 import { NextResponse } from 'next/server';
 import { fetchJson, outboundAttemptCount } from '@/lib/http';
+import { limiterStats } from '@/lib/limiter';
+import { stats as cacheStats } from '@/lib/cache';
 
 export const dynamic = 'force-dynamic';
 
@@ -35,7 +37,16 @@ export async function GET(request: Request) {
 
   const echo = new URL(request.url).searchParams.get('echo');
   if (!echo) {
-    return NextResponse.json({ outboundAttempts: outboundAttemptCount() });
+    // §15.1: the limiter and the shared cache are both states a deployment can
+    // be quietly wrong about — a limiter nobody notices, a KV store that has
+    // been failing every write since the token rotated. Reported here so
+    // "silently degraded to L1" is something you can look at rather than
+    // something you have to infer from latency.
+    return NextResponse.json({
+      outboundAttempts: outboundAttemptCount(),
+      limiter: limiterStats(),
+      cache: cacheStats(),
+    });
   }
 
   // Deliberately uncached (ttlMs 0 would still cache; omit the key reuse by

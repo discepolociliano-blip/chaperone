@@ -1,8 +1,8 @@
 # Chaperone — Project Plan
 
 > **Status:** Gates 1–3 COMPLETE · **Gate 4 (execute) — M1–M8 done, plus two post-M8 additions you asked for (§11.8 the filter catalogue, §11.9 the structure door). M9 next: final verification and deploy.**
-> **§7 criteria: all 20 met.** 16 are machine-checked every run by `npm run verify:criteria`, and **10b** by `npm run verify:absence` (a scripted local source — see §11.7a). The other three are induced by hand because no script can stage them: **8** and **8b** (partial failure) and **14** (needs a production build). All three were induced on 2026-11-09; see the M8 findings.
-> **§11.7's correctness half is closed (§11.7a, 2026-11-10):** an absence is confirmed by a second request before it is reported, so a throttled 404 can no longer be printed as "this source has no record". The capacity half — outbound throttling, a shared cache — stays open for deploy.
+> **§7 criteria: all 21 met.** 16 are machine-checked every run by `npm run verify:criteria`, **10b** by `npm run verify:absence` (a scripted local source — see §11.7a), and **12b** by `npm run verify:capacity` (a local server and a local KV stub — see §15.1). The other three are induced by hand because no script can stage them: **8** and **8b** (partial failure) and **14** (needs a production build). All three were induced on 2026-11-09; see the M8 findings.
+> **§11.7 is now closed on both halves.** The correctness half since 2026-11-10 (§11.7a): an absence is confirmed by a second request before it is reported, so a throttled 404 can no longer be printed as "this source has no record". The capacity half since 2026-12-01 (§15.1): a per-operator outbound limiter is in effect, and the cache has a shared tier that is **inert until a KV store is provisioned** — see §15.1a for the one piece deliberately left open (a global, cross-instance rate limit).
 > **Interface live:** 11 components + 1 hook, in four tabs — results, the filter catalogue, the structure door, and the database inventory (§11.10, added 2026-11-26). Everything at once · four panel states · presets and filters narrow, never reorder · every suggestion names its rule.
 > **Two inputs on the page now, not one** — the search box and a file input, both allowlisted with a reason in criterion 15. §7.15 was re-argued rather than assumed when the second one landed; see §11.9.
 > **Rules layer live:** 3 presets · 20 deep links · 10 suggestion rules. `npm run probe` and `npm run verify:deeplinks` both green.
@@ -353,6 +353,7 @@ Done when all pass **against live APIs**:
 **Performance and conduct**
 11. First meaningful panel renders under 2 s on a warm cache.
 12. A repeated identical query inside the TTL makes zero upstream requests, verifiable in logs.
+    - **12b (new, 2026-12-01 — §15.1, `npm run verify:capacity`):** *The same holds across instances, and a shared answer keeps its own age.* Criterion 12 was always a single-process claim: it was verified by one `outboundAttempts` counter in one dev server, which is exactly the measurement a serverless deployment invalidates. 12b drops the in-process cache between the two reads — standing in for a second instance — and requires **zero** upstream requests on the second, **and** that `fetchedAt` still reports the original upstream fetch rather than the moment this instance read it. The second half is the §5.4 half and the easier one to get wrong: a value another instance fetched forty minutes ago must be shown as forty minutes old. **Proved able to fail** by running the same sequence with no shared store configured, which must and does make the second lookup pay for its own request — without that control the check would pass on an L1 that was never really cleared. 29 assertions over 9 cases, no external traffic.
 13. Every outbound request carries the Chaperone `User-Agent`; STRING carries `caller_identity`.
 14. No API key appears in any client bundle. Verified by grepping the build output. **Re-done 2026-11-09 with a proven positive control** — five canary secrets in `.env.local` appear in no build artefact at all, because Node reads them at runtime and Next inlines only `NEXT_PUBLIC_*`, so the grep was passing whether or not a leak was possible. A `NEXT_PUBLIC_` canary rendered into a DOM attribute *is* found, in `static/chunks/app/page-*.js`; the same grep finds zero of the five real secrets in that same bundle. The check is now known to be able to fail.
 15. No field anywhere in the UI accepts a third-party credential. (Enforces 3.1.) **Verified at M8, not M7** — before the interface is built this is vacuously true, and a criterion that passes because the thing it governs does not exist yet has not been tested. It is re-checked after every interface milestone. **Automated 2026-11-09** as a fail-closed scan over every component's source, not over one browser page. **Rewritten later the same day, when §11.9 added a file input.** It used to read "exactly one field exists and it is the search box", which enforced the rule by counting. Counting was right while one input was the whole interface and stops being right the moment a second legitimate field exists — a check that forbids every new field gets loosened in a hurry by whoever needs one. It now checks by **shape and an explicit allowlist**: every field is enumerated with its declared `type`, each must appear in the allowlist *with a stated reason*, no `password`/`email`/`tel` input may exist anywhere, and no element may carry credential-shaped markup. The credential detector is **fired at a synthetic password field before the real result is trusted**. Proved able to fail 2026-11-09 by inducing `<input type="password" name="api_key" placeholder="UK Biobank token">` in `Attributions.tsx` — three separate red lines, then reverted.
@@ -408,8 +409,9 @@ chaperone/
 │   ├── lookup-ids.ts · uniprot-record.ts · dbsnp.ts · taxonomy.ts
 │   ├── gtex-gene.ts · gtex-dataset.ts   ← the pinned GENCODE pairing (M4)
 │   ├── registry.ts            ← single list of connectors + metadata
-│   ├── http.ts                ← the only outbound call site: UA, timeout, 1 retry, cache
-│   ├── cache.ts               ← TTL cache
+│   ├── http.ts                ← the only outbound call site: UA, timeout, 1 retry, limiter, cache
+│   ├── limiter.ts             ← per-operator outbound throttle, 429 cooldown (15.1)
+│   ├── cache.ts               ← TTL cache: in-process, plus an optional shared tier (15.1)
 │   ├── presets.ts             ← antiviral / psych-neuro / pain + trait vocabularies
 │   ├── deeplinks.ts           ← section 6.4, 20 links with `lands` + `verifiedBy`
 │   ├── filters.ts             ← 15 facets, each with mode + the probe that proved it (11.8)
@@ -440,6 +442,7 @@ chaperone/
     ├── verify-deeplinks.mjs   ← the 6.4 strip; only fails what it can judge (14.3)
     ├── verify-criteria.mjs    ← the section 7 criteria, one line each (M7)
     ├── verify-absence.mjs     ← criterion 10b against a scripted local source (11.7a)
+    ├── verify-capacity.mjs    ← criterion 12b: the limiter and the shared cache (15.1)
     └── probe.mjs              ← THE verification instrument (14.1, 14.3)
 ```
 
@@ -936,6 +939,13 @@ Changes requested before execution:
 | 2026-11-26 | **The README's "M1 of 7" status was stale by seven milestones and is now generated from this table** | It was written at M1 and never updated, so it advertised a scaffold for a deployed 18-source app — and a reader, me included, believed it over this document. §5.8's documentation duty covers the README too, not just the plan |
 | 2026-11-26 | **§11.10 the database inventory is a fourth tab, generated from the two lists** | Your request. Typing forty names into a component would have produced the same page today and a false one within a milestone — the registry already is the inventory, so the catalogue reads it rather than restating it (§9.3) |
 | 2026-11-26 | **Queried and linked sources are listed under separate headings, never merged** | "All the databases that have been used" has two honest answers — 18 called, 22 linked — and one list of 40 would claim the tool reads sources it only points at. §5.5 applies to claims about Chaperone itself, not only about biology |
+| 2026-12-01 | **The throttle bucket is the registrable domain, not the source** | The §11.7 evidence is that five connectors sharing `ebi.ac.uk` were each polite and jointly the problem. A per-source limit would have prevented nothing that was actually observed, and would have read as a fix |
+| 2026-12-01 | **A request the limiter refuses is `unavailable`, never `empty`** | Third time §5.4 has needed defending at a new door (after EBI's 404s and the cached-absence timestamps). "We never asked" and "the source has no record" are different claims, and only one of them is a finding |
+| 2026-12-01 | **The cache interface became async, against §11.7's own instruction to swap internals only** | A network round trip is not expressible as a synchronous read. The alternatives were worse: a background refresh serves known-stale values, and an in-process mirror is the problem the tier exists to solve. Three call sites in `lib/http.ts` were affected and nothing else in the codebase calls get or set |
+| 2026-12-01 | **The shared tier is optional and fails open, counted rather than thrown** | A shared cache that can break a lookup turns someone else's outage into our panels going dark. Unset, the module is byte-for-byte the old behaviour, which is what keeps local work and the existing scripts honest |
+| 2026-12-01 | **A value read from the shared tier keeps its ORIGINAL `fetchedAt`** | The timestamp is displayed. A value another instance fetched 40 minutes ago is 40 minutes old, and reporting the moment *this* instance read it would present stale data as live — §5.4 through a new door, so criterion 12b checks it rather than a comment claiming it |
+| 2026-12-01 | **The L2 write is deliberately not awaited** | The caller is a researcher waiting for a panel; a cache write only benefits the next reader. Errors are counted, never thrown, because an unhandled rejection there would fail a request that had already succeeded |
+| 2026-12-01 | **A global cross-instance rate limit is NOT built, and §15.1a says so** | It needs a token bucket in the shared store: one extra round trip on every single outbound request. Worth paying when the audience is wide enough to need it, and not worth pretending to have done in the meantime |
 | 2026-11-26 | **A linked resource's row shows its origin, derived from a probe-built URL** | A `DeepLink` carries no homepage, only a builder needing identifiers. Scheme and host are facts about the resource; the probe identifiers are discarded and never rendered, so §6.5 is intact — but the component states this at the point it happens, because the same shortcut printing a full URL would be a fabricated record link |
 
 ### M2 findings — four fixes, three of them correctness
@@ -1687,7 +1697,7 @@ work, instead of being reworked at each milestone.
 | M8 | **Interface** | The dashboard proper: search, panel grid, four states, preset bar, suggestions, deep-link strip, organism identity. Criteria 11, **8b**, **15**, 16, 17. **Plus the two licence obligations M7 surfaced:** the HPO acknowledgement statement and logo, and GTEx attribution with access date and no implied endorsement (§5.6). | ✅ **done** · 15/15 machine-checked passing; 8, 8b and 14 induced by hand |
 | M8+ | **Two surfaces added after M8, at your request** | §11.8 the filter catalogue — 15 facets across 18 sources, in funnel order, click-to-scope, every applied filter probed first. §11.9 the structure door — drop a PDB or mmCIF file, read what it declares, never upload it. Criterion 15 rewritten, **15b** added. | ✅ **built** · 16/16 machine-checked passing · **your verification outstanding** |
 | M8+ | **The EBI 404-as-empty risk, closed** | §11.7a — an absence is confirmed before it is reported. `lib/http.ts` + `scripts/verify-absence.mjs`, criterion **10b**. Was flagged at M8 as "the first thing M9 settles". | ✅ **done 2026-11-10** · 17/17, and proved able to fail |
-| M9 | **Final verification & deploy** | Section 7 in full, then deployment. **Open for deploy:** §11.7's capacity half (no outbound throttle, no shared cache), §10.7 version control, §10.8 the contact URL, and the HPO logo obligation. | 🟡 **deployed 2026-11-11, public, verified logged out** at <https://chaperone-cyan.vercel.app> · §10.8 closed on the way · §10.7 git **closed 2026-11-26** · **§11.7 capacity and the HPO logo still open** · see §15 |
+| M9 | **Final verification & deploy** | Section 7 in full, then deployment. **Open for deploy:** §11.7's capacity half (no outbound throttle, no shared cache), §10.7 version control, §10.8 the contact URL, and the HPO logo obligation. | 🟡 **deployed 2026-11-11, public, verified logged out** at <https://chaperone-cyan.vercel.app> · §10.8 closed on the way · §10.7 git **closed 2026-11-26** · §11.7 capacity **built 2026-12-01** (§15.1; shared tier inert until a KV store is provisioned, and §15.1a left open deliberately) · **the HPO logo is the last obligation still unmet** · see §15 |
 
 Each milestone ends with: does it run, what did I verify, what is still broken. In that order.
 
@@ -1802,17 +1812,47 @@ Public, no login, verified logged out on 2026-11-11 (see *Deployment findings*).
 Next 16.4.6 / React 19.3.1. The contact URL is set, so the eighteen APIs can see who is
 calling them. Four things remain owed, in the order they will bite.
 
-**15.1 §11.7's capacity half — open, and sharing makes it worse.** The correctness half is
-closed: an absence is confirmed before it is reported (§11.7a). The capacity half is not.
-There is **no outbound throttle and no shared cache**, and serverless makes that worse
-rather than better: each Vercel instance holds its own in-memory cache, so the same query
-from two researchers on two instances is two full fan-outs upstream. Every hit rate measured
-in local development was measured against a single process and overstates what a shared
-deployment will achieve. **A handful of reviewers is fine. A link forwarded around a
-department is not** — the failure mode is not Chaperone falling over, it is eighteen public
-APIs seeing unthrottled traffic from one User-Agent that now identifies us by name. The fix
-is a shared cache (Vercel KV or equivalent) plus a per-source outbound limiter, and it
-should land before the audience is wider than people you can name.
+**15.1 §11.7's capacity half — BUILT 2026-12-01, and one half of it needs a decision from
+you to switch on.** Both pieces this section asked for exist: a per-operator outbound
+limiter (`lib/limiter.ts`) and a two-tier cache whose second tier is shared across
+instances (`lib/cache.ts`). `npm run verify:capacity` covers both — 29 assertions over 9
+cases against a local server and a local KV stub, with two positive controls, and
+criterion **12b** is the part of it that belongs in §7.
+
+**The limiter, in effect now.** Requests queue per **registrable domain, not per source** —
+which is the whole lesson of §11.7, since five connectors on `ebi.ac.uk` were each
+well-behaved and collectively the problem. Default is 2 in flight with 60 ms spacing;
+`ebi.ac.uk` gets 200 ms because it demonstrably shed our traffic, `reactome.org` is held to
+one at a time after its 429, and NCBI follows its own published figure (3 req/s keyless,
+10 with a key — so setting `NCBI_API_KEY` now makes the app faster as well as politer).
+Every number says in the code whether it is measured or chosen. A 429 or 503 pauses the
+whole bucket, honouring `Retry-After` above a 2 s floor, because Reactome sends no such
+header. A request that cannot get a slot inside half its timeout is reported
+`unavailable` — **never `empty`**; that is the third time §5.4 has had to be defended at a
+new door, and it is checked explicitly.
+
+**The shared cache, built but inert until you provision a store.** Set
+`CHAPERONE_KV_REST_API_URL` and `CHAPERONE_KV_REST_API_TOKEN` (any Upstash-compatible
+Redis REST endpoint, which is what Vercel's own KV integration provisions — its injected
+`KV_REST_API_*` names are read too) and instances share answers instead of each paying for
+its own fan-out. Unset, the module behaves exactly as it did before, which is why nothing
+local or in the existing scripts had to change. It **fails open always**: every L2 call is
+bounded by a 1.2 s timeout, errors are counted rather than thrown, and a dead store
+degrades to the in-process cache. `/api/diag` reports hits, misses, errors and the last
+error, so "the shared cache has been quietly dead since the token rotated" is a state you
+can look at. Provisioning it touches your Vercel account and possibly your bill, so it is
+left as your call rather than made for you.
+
+**15.1a What is still not closed, and what closing it would cost.** The limiter lives in
+one process. On Vercel each instance has its own, so it bounds what **one instance** does
+and is **not a global rate limit** — two instances serving two researchers are two
+limiters, and a single page load fans out over `/api/panel` calls that may land on
+different instances. A genuine global cap needs a token bucket in the shared store, which
+means one extra round trip per outbound request. That is a real cost on every lookup, and
+it is only worth paying once the audience is wide enough for it to matter, so it is
+written down here rather than implied to be done. What already crosses instances is the
+cache, which removes the duplicate fan-out instead of pacing it — the larger effect of the
+two for the traffic §11.7 was actually worried about.
 
 **15.2 Vercel plan vs §10.1 — needs your eyes, not mine.** §10.1 recorded at the outset
 that **Vercel's Hobby plan permits non-commercial use only, so a public commercial
