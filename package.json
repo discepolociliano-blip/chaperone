@@ -11,6 +11,7 @@
     "verify:deeplinks": "node scripts/verify-deeplinks.mjs",
     "verify:criteria": "node scripts/verify-criteria.mjs",
     "verify:absence": "node scripts/verify-absence.mjs",
+    "verify:capacity": "node scripts/verify-capacity.mjs",
     "probe": "node scripts/probe.mjs"
   },
   "dependencies": {

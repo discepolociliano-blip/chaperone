@@ -2,6 +2,7 @@
 // PROJECT-PLAN.md §5.3 (etiquette) and §5.4 (failure philosophy).
 
 import * as cache from './cache';
+import { acquire, Throttled } from './limiter';
 
 const VERSION = '0.1.0';
 
@@ -162,20 +163,50 @@ const CONFIRM_ABSENCE_DELAY_MS = 2500;
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-/** One outbound attempt. The only place a request leaves the process. */
+/**
+ * How long a request may wait for its operator's permission to go out.
+ *
+ * Half the connector's own budget, floored and capped: a queue must never
+ * quietly spend the whole timeout, because a request that waits 8s for a slot
+ * and then gets 8s to run has silently doubled what the connector asked for.
+ * A slot that cannot be had in time is `Throttled`, which becomes
+ * `unavailable` — never `empty` (§5.4).
+ */
+function queueBudget(timeoutMs: number): number {
+  return Math.min(5000, Math.max(250, Math.floor(timeoutMs / 2)));
+}
+
+/**
+ * One outbound attempt. The only place a request leaves the process.
+ *
+ * The limiter sits in front of the counter rather than behind it, so
+ * `outboundAttempts` still counts exactly what left this process — criterion
+ * 12 is unaffected by queueing, which is the point: waiting for a slot is not
+ * an attempt, and a request that never gets one never happened upstream.
+ */
 async function requestOnce(url: string, opts: FetchOptions): Promise<Response> {
+  const slot = await acquire(url, queueBudget(opts.timeoutMs));
+
   outboundAttempts++;
-  return fetch(url, {
-    method: opts.method ?? 'GET',
-    headers: {
-      'user-agent': userAgent(),
-      accept: 'application/json',
-      ...(opts.body ? { 'content-type': 'application/json' } : {}),
-      ...(opts.headers ?? {}),
-    },
-    body: opts.body ? JSON.stringify(opts.body) : undefined,
-    signal: AbortSignal.timeout(opts.timeoutMs),
-  });
+  try {
+    const res = await fetch(url, {
+      method: opts.method ?? 'GET',
+      headers: {
+        'user-agent': userAgent(),
+        accept: 'application/json',
+        ...(opts.body ? { 'content-type': 'application/json' } : {}),
+        ...(opts.headers ?? {}),
+      },
+      body: opts.body ? JSON.stringify(opts.body) : undefined,
+      signal: AbortSignal.timeout(opts.timeoutMs),
+    });
+    // A refusal pauses the whole bucket, not just this call: 429 from one
+    // source on a shared host is information about the host (§11.7).
+    slot.report(res.status, res.headers.get('retry-after'));
+    return res;
+  } finally {
+    slot.release();
+  }
 }
 
 type Confirmation =
@@ -216,9 +247,14 @@ async function confirmAbsence(url: string, opts: FetchOptions, firstStatus: numb
   } catch (e) {
     const name = (e as Error)?.name;
     const timedOut = name === 'TimeoutError' || name === 'AbortError';
+    // Being throttled by our own limiter is reported as what it is. The
+    // confirmation is the expensive half of §11.7a on a host that is already
+    // shedding, so it is exactly where a local queue is most likely to bite,
+    // and "we never asked again" must not read as "the source confirmed it".
+    const why = e instanceof Throttled ? 'was not sent — our own limiter held it' : timedOut ? 'timed out' : 'failed';
     return {
       kind: 'unavailable',
-      message: `${firstStatus}, and the confirming request ${timedOut ? 'timed out' : 'failed'} — absence not established`,
+      message: `${firstStatus}, and the confirming request ${why} — absence not established`,
     };
   }
 
@@ -245,7 +281,7 @@ async function confirmAbsence(url: string, opts: FetchOptions, firstStatus: numb
 export async function fetchJson<T>(url: string, opts: FetchOptions): Promise<FetchResult<T>> {
   const key = opts.cacheKey ?? `${opts.method ?? 'GET'} ${url} ${opts.body ? JSON.stringify(opts.body) : ''}`;
 
-  const hit = cache.get<T | EmptyMarker>(key);
+  const hit = await cache.get<T | EmptyMarker>(key);
   if (hit) {
     if (isEmptyMarker(hit.value)) {
       throw new NoEntry(`${hit.value.status} — source has no record for this subject`, {
@@ -263,6 +299,11 @@ export async function fetchJson<T>(url: string, opts: FetchOptions): Promise<Fet
     try {
       res = await requestOnce(url, opts);
     } catch (e) {
+      // Our own queue refusing is not a network failure and must not be
+      // retried as one: a second attempt would join the same full queue and
+      // spend the rest of the budget discovering that.
+      if (e instanceof Throttled) throw new Unavailable(e.message);
+
       lastNetworkError = e;
       const code = (e as { cause?: { code?: string } })?.cause?.code;
       const name = (e as Error)?.name;
@@ -296,7 +337,7 @@ export async function fetchJson<T>(url: string, opts: FetchOptions): Promise<Fet
         // so re-asking the source every time would be both slower and rude
         // (§5.3) — and it is cached through a marker rather than as a value, so
         // a cache hit can still raise NoEntry instead of returning a fake record.
-        const fetchedAt = cache.set(key, emptyMarker(verdict.status), opts.ttlMs);
+        const fetchedAt = await cache.set(key, emptyMarker(verdict.status), opts.ttlMs);
         throw new NoEntry(
           `${verdict.status} — source has no record for this subject${verdict.confirmed ? ' (asked twice)' : ''}`,
           { fetchedAt, cached: false },
@@ -326,7 +367,7 @@ export async function fetchJson<T>(url: string, opts: FetchOptions): Promise<Fet
 
     // Report the instant the cache recorded, not a fresh clock read, so this
     // response and the next cached one agree. See cache.set().
-    const fetchedAt = cache.set(key, json, opts.ttlMs);
+    const fetchedAt = await cache.set(key, json, opts.ttlMs);
     return { json, cached: false, fetchedAt };
   }
 

@@ -46,6 +46,20 @@ with latency. Worth running when a panel misbehaves: these are third-party
 services and they change. The GWAS Catalog retired its v1 API and PharmGKB's
 API host stopped resolving, both caught by this script.
 
+Two more checks need no network at all — they run against local servers so that
+behaviour under load and under failure can be staged on demand:
+
+```bash
+npm run verify:absence
+```
+
+```bash
+npm run verify:capacity
+```
+
+The third, `npm run verify:criteria`, checks each §7 criterion one per line and
+needs `npm run dev` running in another terminal.
+
 ## Layout
 
 | Path | What lives there |
@@ -55,6 +69,7 @@ API host stopped resolving, both caught by this script.
 | `lib/connectors/` | One file per data source. Identifiers in, panel data out. |
 | `lib/registry.ts` | The single list of connectors. Adding a source touches this plus one new file. |
 | `components/` | Rendering only. No fetching. |
+| `lib/limiter.ts` | The per-operator outbound throttle (§15.1). Buckets are registrable domains, so sources sharing a host queue together. |
 | `scripts/` | The endpoint verification harness. |
 
 ## Status
@@ -67,14 +82,22 @@ resolver, the rules layer (3 presets, 22 deep links, 10 suggestion rules), the
 interface in three tabs, and all 20 §7 criteria met — 17 machine-checked by
 `npm run verify:criteria` and `npm run verify:absence`, three induced by hand.
 
-Two things are still owed, both in PROJECT-PLAN.md §15:
+Still owed, in PROJECT-PLAN.md §15:
 
-- **§15.1 no outbound throttle and no shared cache.** Each serverless instance
-  caches separately, so the same query on two instances is two full fan-outs
-  upstream. Fine for reviewers you can name; not fine for a link forwarded
-  around a department.
 - **§15.4 the HPO logo** display obligation is unmet (the acknowledgement
   statement and version are in place).
+- **§15.1a a global, cross-instance rate limit.** The outbound limiter below is
+  per process, so it bounds one instance rather than the deployment. Closing
+  that needs a token bucket in the shared store — one extra round trip per
+  outbound request — and is deliberately not built yet.
+
+**§15.1 is built** (2026-12-01): requests are throttled per operator, and the
+cache has a shared tier. Set `CHAPERONE_KV_REST_API_URL` and
+`CHAPERONE_KV_REST_API_TOKEN` to switch the shared tier on — until then each
+process caches alone, which is correct locally and wasteful on a deployment.
+Any Upstash-compatible Redis REST endpoint works, including the one Vercel's KV
+integration provisions. It fails open: a dead store degrades to the in-process
+cache and shows up in the error counts at `/api/diag`.
 
 §15.2 — whether the Vercel plan permits a public commercial deployment — needs
 the owner's eyes on the billing page, not a code change.
