@@ -84,8 +84,10 @@ interface in three tabs, and all 20 §7 criteria met — 17 machine-checked by
 
 Still owed, in PROJECT-PLAN.md §15:
 
-- **§15.4 the HPO logo** display obligation is unmet (the acknowledgement
-  statement and version are in place).
+- **§15.4 the HPO logo** is not displayed. Re-read at source on 2026-12-02:
+  the HPO licence's three conditions are all met, and the logo is something it
+  *requests* rather than requires — a courtesy not yet extended, not a
+  compliance gap.
 - **§15.1a a global, cross-instance rate limit.** The outbound limiter below is
   per process, so it bounds one instance rather than the deployment. Closing
   that needs a token bucket in the shared store — one extra round trip per

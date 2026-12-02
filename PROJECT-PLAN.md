@@ -181,7 +181,7 @@ obligations Chaperone was breaching:
 |---|---|
 | **Human Protein Atlas** | Recorded as CC BY-SA 3.0; it is **CC BY 4.0**, and the terms explicitly encourage commercial use. Caveat: HPA embeds third-party data under its own constraints (AlphaFold 3 content there is CC BY-NC-SA 4.0). We read HPA's own expression fields only. |
 | **Reactome** | Recorded as CC BY 4.0; the **data is CC0**. CC BY 4.0 covers their illustrations, icons and branding, which we do not use. |
-| **HPO** | Permissive and commercial-friendly, but on three conditions — and one was being breached: *"any HPO Consortium file(s) displayed publicly include the date(s) and/or version number(s)"*. The HPO annotation API reports no version, so the release now comes from EBI OLS4 and is shown on the panel (2026-09-01). **Still outstanding:** the licence also requires a stated acknowledgement and the HPO logo in the product's online presence → an M8 obligation. |
+| **HPO** | Permissive and commercial-friendly, but on three conditions — and one was being breached: *"any HPO Consortium file(s) displayed publicly include the date(s) and/or version number(s)"*. The HPO annotation API reports no version, so the release now comes from EBI OLS4 and is shown on the panel (2026-09-01). The acknowledgement statement landed at M8. **All three conditions are now met.** The logo is a separate matter and was misfiled here as a fourth condition until 2026-12-02: the licence *requests* it rather than requiring it, and §15.4 now records the distinction and what adding it would take. |
 | **GTEx** | A redistributor must either *"maintain the most current version of all distributed data, or make known in a clear and conspicuous manner"* that it does not. Chaperone pins `gtex_v10` on purpose, so the second branch applies: the panel now names the pinned release every time and states that GTEx does not endorse Chaperone (their terms also forbid implying endorsement). |
 | STRING · gnomAD · ChEMBL · EBI (GWAS Catalog, IntAct, AlphaFold) | Confirmed as recorded. STRING CC BY 4.0 with attribution and a note of modifications; gnomAD "absolutely no restrictions or embargoes"; ChEMBL CC BY-SA 3.0; EBI resources freely available under their terms of use. |
 | **Monarch** | Not one licence. The application is BSD-3-Clause and the data is an aggregation whose upstream terms flow through — HPO's among them. Recorded as inherited rather than claimed clean. |
@@ -939,6 +939,8 @@ Changes requested before execution:
 | 2026-11-26 | **The README's "M1 of 7" status was stale by seven milestones and is now generated from this table** | It was written at M1 and never updated, so it advertised a scaffold for a deployed 18-source app — and a reader, me included, believed it over this document. §5.8's documentation duty covers the README too, not just the plan |
 | 2026-11-26 | **§11.10 the database inventory is a fourth tab, generated from the two lists** | Your request. Typing forty names into a component would have produced the same page today and a false one within a milestone — the registry already is the inventory, so the catalogue reads it rather than restating it (§9.3) |
 | 2026-11-26 | **Queried and linked sources are listed under separate headings, never merged** | "All the databases that have been used" has two honest answers — 18 called, 22 linked — and one list of 40 would claim the tool reads sources it only points at. §5.5 applies to claims about Chaperone itself, not only about biology |
+| 2026-12-02 | **§15.4 downgraded from "licence obligation — unmet" to a request not yet extended, after re-reading the licence at source** | The page states three conditions and then asks separately: *"We request that the HPO logo be included as well."* All three conditions are met. Listing a courtesy among the obligations is not caution, it is inaccuracy in the direction that makes real obligations easier to discount |
+| 2026-12-02 | **If the logo is added it will be served from `public/`, not hot-linked** | Hot-linking sends every visitor's browser to hpo.jax.org with a referrer — traffic they did not ask for, a quiet leak of who is reading what, and a mark that breaks silently if they rename the file |
 | 2026-12-01 | **The throttle bucket is the registrable domain, not the source** | The §11.7 evidence is that five connectors sharing `ebi.ac.uk` were each polite and jointly the problem. A per-source limit would have prevented nothing that was actually observed, and would have read as a fix |
 | 2026-12-01 | **A request the limiter refuses is `unavailable`, never `empty`** | Third time §5.4 has needed defending at a new door (after EBI's 404s and the cached-absence timestamps). "We never asked" and "the source has no record" are different claims, and only one of them is a finding |
 | 2026-12-01 | **The cache interface became async, against §11.7's own instruction to swap internals only** | A network round trip is not expressible as a synchronous read. The alternatives were worse: a background refresh serves known-stale values, and an in-process mirror is the problem the tier exists to solve. Three call sites in `lib/http.ts` were affected and nothing else in the codebase calls get or set |
@@ -1697,7 +1699,7 @@ work, instead of being reworked at each milestone.
 | M8 | **Interface** | The dashboard proper: search, panel grid, four states, preset bar, suggestions, deep-link strip, organism identity. Criteria 11, **8b**, **15**, 16, 17. **Plus the two licence obligations M7 surfaced:** the HPO acknowledgement statement and logo, and GTEx attribution with access date and no implied endorsement (§5.6). | ✅ **done** · 15/15 machine-checked passing; 8, 8b and 14 induced by hand |
 | M8+ | **Two surfaces added after M8, at your request** | §11.8 the filter catalogue — 15 facets across 18 sources, in funnel order, click-to-scope, every applied filter probed first. §11.9 the structure door — drop a PDB or mmCIF file, read what it declares, never upload it. Criterion 15 rewritten, **15b** added. | ✅ **built** · 16/16 machine-checked passing · **your verification outstanding** |
 | M8+ | **The EBI 404-as-empty risk, closed** | §11.7a — an absence is confirmed before it is reported. `lib/http.ts` + `scripts/verify-absence.mjs`, criterion **10b**. Was flagged at M8 as "the first thing M9 settles". | ✅ **done 2026-11-10** · 17/17, and proved able to fail |
-| M9 | **Final verification & deploy** | Section 7 in full, then deployment. **Open for deploy:** §11.7's capacity half (no outbound throttle, no shared cache), §10.7 version control, §10.8 the contact URL, and the HPO logo obligation. | 🟡 **deployed 2026-11-11, public, verified logged out** at <https://chaperone-cyan.vercel.app> · §10.8 closed on the way · §10.7 git **closed 2026-11-26** · §11.7 capacity **built 2026-12-01** (§15.1; shared tier inert until a KV store is provisioned, and §15.1a left open deliberately) · **the HPO logo is the last obligation still unmet** · see §15 |
+| M9 | **Final verification & deploy** | Section 7 in full, then deployment. **Open for deploy:** §11.7's capacity half (no outbound throttle, no shared cache), §10.7 version control, §10.8 the contact URL, and the HPO logo obligation. | 🟡 **deployed 2026-11-11, public, verified logged out** at <https://chaperone-cyan.vercel.app> · §10.8 closed on the way · §10.7 git **closed 2026-11-26** · §11.7 capacity **built 2026-12-01** (§15.1; shared tier inert until a KV store is provisioned, and §15.1a left open deliberately) · **every licence condition is met as of 2026-12-02** — the HPO logo turned out to be a request, not a condition (§15.4) · see §15 |
 
 Each milestone ends with: does it run, what did I verify, what is still broken. In that order.
 
@@ -1875,9 +1877,31 @@ reconstructed. One thing was genuinely lost in the interval: the two Claude sess
 built M1–M9 were deleted on 2026-11-25, so this document is now the only record of the
 reasoning behind the code, which is what §5.8 existed to insure against.
 
-**15.4 The HPO logo licence obligation — unmet.** Carried from M7 and now public, which is
-when a display obligation actually attaches. The acknowledgement statement and version are
-in place (§5.6); the logo is not.
+**15.4 The HPO logo — still absent, but it is a REQUEST, not a condition. Re-read at
+source 2026-12-02.** This section said "licence obligation — unmet" from M7 onwards, and
+that overstated it. The licence page was read again line by line, and it separates the two
+kinds of thing explicitly. Its **three conditions** are: that the Consortium is
+acknowledged and cited properly; that any HPO file displayed publicly carries its date or
+version; and that neither the content nor the logical relationships be altered. **All
+three are met** — the acknowledgement renders whenever the HPO panel does, the release
+version comes from EBI OLS4 because HPO's own annotation API reports none (§5.6), and
+Chaperone displays source values unaltered. The logo appears in a separate sentence, and
+its verb is different: *"We request that the HPO logo be included as well."*
+
+So nothing is being breached, and the honest status is "a courtesy the project asks for,
+not yet extended" rather than a compliance gap. Worth correcting rather than leaving
+flattering-to-nobody: a list of obligations that includes things which are not obligations
+makes the real ones easier to discount, which is the opposite of what §5.6 is for.
+
+**What including it would take, when you want it.** The asset is
+`hpo.jax.org/assets/hpo-logo-white-no-words.png` (388 × 398). It is the **white** variant,
+which is the part that needs a decision rather than a download: Chaperone honours
+`prefers-color-scheme` and a white mark vanishes on the light theme, so it needs either a
+dark-background chip behind it or a differently-coloured variant sourced from HPO. Serving
+it from `public/` is preferable to hot-linking — hot-linking sends every Chaperone
+visitor's browser to `hpo.jax.org` with a referrer, which is both traffic they did not ask
+for and a quiet leak of who is reading what, and it breaks silently if they rename the
+file.
 
 **Also worth knowing:** Vercel serves `.vercel.app` deployments with `x-robots-tag: noindex`,
 so the site will not appear in search results. That is right for a review link and is
