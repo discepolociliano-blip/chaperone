@@ -939,6 +939,7 @@ Changes requested before execution:
 | 2026-11-26 | **The README's "M1 of 7" status was stale by seven milestones and is now generated from this table** | It was written at M1 and never updated, so it advertised a scaffold for a deployed 18-source app — and a reader, me included, believed it over this document. §5.8's documentation duty covers the README too, not just the plan |
 | 2026-11-26 | **§11.10 the database inventory is a fourth tab, generated from the two lists** | Your request. Typing forty names into a component would have produced the same page today and a false one within a milestone — the registry already is the inventory, so the catalogue reads it rather than restating it (§9.3) |
 | 2026-11-26 | **Queried and linked sources are listed under separate headings, never merged** | "All the databases that have been used" has two honest answers — 18 called, 22 linked — and one list of 40 would claim the tool reads sources it only points at. §5.5 applies to claims about Chaperone itself, not only about biology |
+| 2026-12-03 | **The HPO logo is left out — your decision, §15.4 closed** | Asked with the condition-versus-request distinction on the table. Nothing is owed, so this is a settled choice and not a standing item to re-raise; §15.4 keeps the implementation note in case HPO ever makes it a condition |
 | 2026-12-02 | **§15.4 downgraded from "licence obligation — unmet" to a request not yet extended, after re-reading the licence at source** | The page states three conditions and then asks separately: *"We request that the HPO logo be included as well."* All three conditions are met. Listing a courtesy among the obligations is not caution, it is inaccuracy in the direction that makes real obligations easier to discount |
 | 2026-12-02 | **If the logo is added it will be served from `public/`, not hot-linked** | Hot-linking sends every visitor's browser to hpo.jax.org with a referrer — traffic they did not ask for, a quiet leak of who is reading what, and a mark that breaks silently if they rename the file |
 | 2026-12-01 | **The throttle bucket is the registrable domain, not the source** | The §11.7 evidence is that five connectors sharing `ebi.ac.uk` were each polite and jointly the problem. A per-source limit would have prevented nothing that was actually observed, and would have read as a fix |
@@ -1877,8 +1878,8 @@ reconstructed. One thing was genuinely lost in the interval: the two Claude sess
 built M1–M9 were deleted on 2026-11-25, so this document is now the only record of the
 reasoning behind the code, which is what §5.8 existed to insure against.
 
-**15.4 The HPO logo — still absent, but it is a REQUEST, not a condition. Re-read at
-source 2026-12-02.** This section said "licence obligation — unmet" from M7 onwards, and
+**15.4 The HPO logo — CLOSED 2026-12-03: deliberately not displayed. It is a REQUEST, not
+a condition; re-read at source 2026-12-02.** This section said "licence obligation — unmet" from M7 onwards, and
 that overstated it. The licence page was read again line by line, and it separates the two
 kinds of thing explicitly. Its **three conditions** are: that the Consortium is
 acknowledged and cited properly; that any HPO file displayed publicly carries its date or
@@ -1893,7 +1894,13 @@ not yet extended" rather than a compliance gap. Worth correcting rather than lea
 flattering-to-nobody: a list of obligations that includes things which are not obligations
 makes the real ones easier to discount, which is the opposite of what §5.6 is for.
 
-**What including it would take, when you want it.** The asset is
+**DECIDED 2026-12-03, by you: the logo is left out.** Asked directly, with the licence
+distinction above on the table, and the answer was to leave it. That closes §15.4 as a
+decision rather than leaving it as a standing item — nothing is owed, and this is not to
+be re-raised at each review. Should HPO ever restate the logo as a condition rather than a
+request, this becomes a compliance matter again and the paragraph below is what to do.
+
+**What including it would take, if that day comes.** The asset is
 `hpo.jax.org/assets/hpo-logo-white-no-words.png` (388 × 398). It is the **white** variant,
 which is the part that needs a decision rather than a download: Chaperone honours
 `prefers-color-scheme` and a white mark vanishes on the light theme, so it needs either a
