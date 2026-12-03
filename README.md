@@ -76,18 +76,19 @@ needs `npm run dev` running in another terminal.
 
 **Live at <https://chaperone-cyan.vercel.app>** — public, no login.
 
-M0–M8 are done, plus the two surfaces added after M8 (the filter catalogue and
-the structure door). M9 deployed on 2026-11-11. That means: 18 connectors, the
-resolver, the rules layer (3 presets, 22 deep links, 10 suggestion rules), the
-interface in three tabs, and all 20 §7 criteria met — 17 machine-checked by
-`npm run verify:criteria` and `npm run verify:absence`, three induced by hand.
+M0–M8 are done, plus the surfaces added after M8 (the filter catalogue, the
+structure door, and the database inventory). M9 deployed on 2026-11-11. That
+means: 18 connectors, the resolver, the rules layer (3 presets, 22 deep links,
+10 suggestion rules), the interface in four tabs, and all 21 §7 criteria met —
+18 machine-checked by `npm run verify:criteria`, `npm run verify:absence` and
+`npm run verify:capacity`, three induced by hand.
 
-Still owed, in PROJECT-PLAN.md §15:
+Every licence condition is met. The HPO logo is deliberately not displayed
+(§15.4, decided 2026-12-03): the HPO licence's three conditions are all met,
+and the logo is something it *requests* rather than requires.
 
-- **§15.4 the HPO logo** is not displayed. Re-read at source on 2026-12-02:
-  the HPO licence's three conditions are all met, and the logo is something it
-  *requests* rather than requires — a courtesy not yet extended, not a
-  compliance gap.
+One thing is still open, in PROJECT-PLAN.md §15:
+
 - **§15.1a a global, cross-instance rate limit.** The outbound limiter below is
   per process, so it bounds one instance rather than the deployment. Closing
   that needs a token bucket in the shared store — one extra round trip per
