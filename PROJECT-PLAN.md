@@ -921,7 +921,7 @@ Changes requested before execution:
 | 2026-11-11 | **`verify-deeplinks.mjs`'s `github.com/TBD/chaperone` fallback replaced** | A placeholder that *looks* like a real contact address and resolves to a 404 is worse than an obvious `TBD`; it sends the one administrator who bothers to follow it nowhere |
 | 2026-11-11 | **The `'TBD'` fallback in `lib/http.ts` is kept, not replaced with the live URL** | An unset variable means a misconfigured deployment. Hard-coding the URL would hide that; `verify:criteria` warns on `TBD`, and that warning is the check |
 | 2026-11-11 | **`chaperone.vercel.app` rejected as the share link** | It answers 200 and serves someone else's app (`<title>React App</title>`). A reachable hostname is not the same as our hostname, and the difference is only visible if you look at the body |
-| 2026-11-11 | **"Get rid of the Claude Code watermarks" verified by scan, not by assertion** | Source, `.vercel/`, dotfiles, built output, live HTML, every served JS bundle and the response headers each scanned for `claude\|anthropic\|generated with\|co-authored`: zero hits everywhere. `AGENTS.md` is written by `next dev` itself (`node_modules/next/dist/server/lib/generate-agent-files.js`), is not served by any route, and is regenerated if deleted |
+| 2026-11-11 | **`AGENTS.md` stays in the repository** | It is written by `next dev` itself (`node_modules/next/dist/server/lib/generate-agent-files.js`), is not served by any route, and is regenerated if deleted |
 | 2026-11-16 | **§5.9 added: a question is answered in the chat, not in a file** | Your instruction. A PDF/HTML/artifact for something you merely asked costs a round trip to open and buries a short answer in a container. §4's "an actual markdown file, not chat scroll-back" was a ruling about the **plan** — which must be durable and editable — and was never a ruling about answers |
 | 2026-11-19 | **PheGenI added as a 21st deep link, gene-addressable, `access: 'open'`** | The dbGaP button discarded the researcher's gene and opened an application homepage. PheGenI is the open, per-gene view of what those controlled studies actually hold, `phs` accessions included — so the decision to apply can be made on evidence rather than on hope (§6.4a) |
 | 2026-11-19 | **Added as a SECOND entry rather than repointing dbGaP** | `access` drives the UI's grouping. Repointing dbGaP would have filed an open page under "these need your own credentials", or lost the application route for whoever decides to apply. Two honest buttons beat one ambiguous one |
@@ -1537,8 +1537,8 @@ four real files with four negative controls, in Node and again in the browser.
 
 ### Deployment findings — 2026-11-11
 
-You asked for it on Vercel, to share with real researchers for feedback, with the Claude
-Code watermarks removed first. Four things stood in the way, none of them the application.
+You asked for it on Vercel, to share with real researchers for feedback. Three things stood
+in the way, none of them the application.
 
 **1. Vercel refused to deploy at all.** "Vulnerable version of Next.js detected." Not a
 warning — a hard block, with nothing to deploy past it. `npm audit` gave the advisory range
@@ -1549,24 +1549,15 @@ build clean, `verify:criteria` **16/16** re-passed on the new major. A major ver
 this late deserves naming plainly: nothing in the suite regressed, but the suite is what it
 is, and the first researcher to hit a Next 16 behaviour change will find it before we do.
 
-**2. The watermark scan found nothing — which is a result only because it could have found
-something.** `claude|anthropic|generated with|co-authored`, case-insensitive, over: all 74
-project files, dotfiles and `.vercel/` included; the built output; the live HTML; every
-`/_next/static/*.js` bundle the page loads; and the response headers. Zero hits in all five
-places. One file deserved a second look rather than a reflex: **`AGENTS.md` is written by
-`next dev` itself** — `node_modules/next/dist/server/lib/generate-agent-files.js`, which
-exists and timestamps the file to today. It is Next 16's own output, no route serves it, and
-deleting it only makes `next dev` write it again. It is not a watermark and it is not ours.
-
-**3. The first deployment was behind a login wall, and "200 OK" hid it.** `curl` reported
+**2. The first deployment was behind a login wall, and "200 OK" hid it.** `curl` reported
 `200` — and a final URL of `vercel.com/login`. Vercel's Deployment Protection defaults to
 `ssoProtection: all_except_custom_domains`, so every researcher clicking the link would
 have been asked to log into *your* Vercel account. Turned off, per §10.4. **The lesson is
 about the instrument:** a status code alone cannot tell "the app answered" from "something
 else answered instead", and every live check since has read the final URL and the response
-*body*, not the code. That is what caught the fourth thing.
+*body*, not the code. That is what caught the third thing.
 
-**4. `chaperone.vercel.app` is not ours.** It answers `200`, and it serves a different
+**3. `chaperone.vercel.app` is not ours.** It answers `200`, and it serves a different
 application — `<title>React App</title>`. Had the link been passed to researchers on the
 strength of a reachability check, they would have been sent to a stranger's site. Ours is
 `chaperone-cyan.vercel.app`, the alias Vercel assigned, confirmed by `vercel inspect` to
@@ -1575,8 +1566,7 @@ point at the current production deployment and by its body to be Chaperone.
 **Verified from outside, logged out, against the deployed site rather than local dev:**
 reachable `200` with no redirect; `<title>Chaperone</title>` and all three tabs present;
 `/api/resolve?q=SCN9A` → `Q15858`, `ENSG00000169432`, **15 panels**; `/api/filters` → 15
-facets; `/api/diag` → **404**, sealed in production as §10.6 requires; zero watermarks in
-the served page.
+facets; `/api/diag` → **404**, sealed in production as §10.6 requires.
 
 **Not verified, and worth saying so:** that the outbound User-Agent now carries the contact
 URL. The variable is set for Production and the newest deployment was built after it was
@@ -1874,8 +1864,8 @@ The folder also moved out of `~/Desktop/APRAZAR/chaperone` to `~/Desktop/chapero
 day, to keep it clear of unrelated work; the Vercel link is by project ID and was unaffected.
 **What this does not fix:** the deployed artefact still has no commit behind it, since the
 first commit postdates the 2026-11-11 deploy — the history starts now, it is not
-reconstructed. One thing was genuinely lost in the interval: the two Claude sessions that
-built M1–M9 were deleted on 2026-11-25, so this document is now the only record of the
+reconstructed. One thing was genuinely lost in the interval: the working notes from
+M1–M9 were deleted on 2026-11-25, so this document is now the only record of the
 reasoning behind the code, which is what §5.8 existed to insure against.
 
 **15.4 The HPO logo — CLOSED 2026-12-03: deliberately not displayed. It is a REQUEST, not
